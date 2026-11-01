@@ -34,7 +34,7 @@ To remove it, delete `sd:/switch/templerunoz_nx/` and the folder under
 
 ## Controls
 
-The controller makes the game's own swipes and double tap:
+In a run, the controller makes the game's own swipes and double tap:
 
 | Switch | Game |
 | --- | --- |
@@ -43,11 +43,32 @@ The controller makes the game's own swipes and double tap:
 | D-pad left/right, left stick left/right, L / R | turn, change lane, steer the balloon (swipe left/right) |
 | X, Y | power-up (double tap) |
 | ZL / ZR | tilt left / right (coins at the side of the path, the balloon) |
-| + / − | pause and resume; back in the menus (Android's Back button) |
-| Touch screen | as on a phone (handheld) |
+| + / − | pause and resume |
 
-In `config.ini`, `buttons_make_swipes = false` leaves touch only and
+In the menus (and the pause menu, the results), a pointer:
+
+| Switch | Menus |
+| --- | --- |
+| Either stick, D-pad | move the pointer |
+| A | touch the screen under the pointer (hold it to drag a list) |
+| B, + / − | back |
+
+The touch screen works as on a phone (handheld). In `config.ini`,
+`buttons_make_swipes = false` leaves touch only in runs and
 `tilt_with_zl_zr = false` turns the tilt off.
+
+## The picture
+
+The game was made for a phone held upright: by default it is drawn 9:16,
+centred with black bars. `aspect` in `config.ini` also has `3:4` (a bigger
+picture) and `16:9` (the whole screen; some menus then show panels that
+should stay off-screen).
+
+## Video rewards
+
+The continue after a fall can be offered for a video. With
+`ad_rewards = true` in `config.ini` the button is there and the continue is
+given at once, with no video (there are no ads in the port). Off by default.
 
 ## Settings
 

@@ -16,6 +16,11 @@ static DcrConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1, .gestures = 1
 const DcrConfig *dcr_config(void) { return &g_cfg; }
 
 static const CfgOpt k_opts[] = {
+    {"game", "ad_rewards", "false",
+     "The continue after a fall that the game gives for watching a video:\n"
+     "# offered, and given without the video (there are no ads here). false:\n"
+     "# no video button, as on a phone with no connection.",
+     CFG_BOOL, NULL, &g_cfg.ad_rewards},
     {"controls", "buttons_make_swipes", "true",
      "The controller plays the game's swipes: A, B, up (D-pad or stick) jump;\n"
      "# down slides; left/right (D-pad, stick, L/R) turn and change lane; X or Y\n"

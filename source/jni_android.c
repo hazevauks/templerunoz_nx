@@ -1173,6 +1173,8 @@ const char *const jni_missing_classes[] = {
  * Tapjoy's connection object, whose calls are then unhandled no-ops. */
 H(tro_versionName) { return jv_l(jni_str(dcr_manifest_version_name())); }
 H(tro_tapjoy_instance) { return jv_l(jni_singleton("com/tapjoy/TapjoyConnectUnity")); }
+jvalue tro_ads_isRewardedVideoReady(JObj *self, const jvalue *a, const JMethod *m); /* tro_ads.c */
+jvalue tro_ads_showRewardedVideo(JObj *self, const jvalue *a, const JMethod *m);
 
 #define CTX "android/content/Context"
 const JMethodDef jni_method_defs[] = {
@@ -1524,6 +1526,9 @@ const JMethodDef jni_method_defs[] = {
     {"net/hockeyapp/unity/HockeyUnityPlugin", "getAppVersion", "()Ljava/lang/String;", tro_versionName},
     /* null made the C# wrapper throw from OnApplicationPause on every pause */
     {"com/tapjoy/TapjoyConnectUnity", "getTapjoyConnectInstance", NULL, tro_tapjoy_instance},
+    /* the continue's rewarded video, [game] ad_rewards (tro_ads.c) */
+    {"com/mopub/mobileads/MoPubUnityPlugin", "isRewardedVideoReady", NULL, tro_ads_isRewardedVideoReady},
+    {"com/mopub/mobileads/MoPubUnityPlugin", "showRewardedVideo", NULL, tro_ads_showRewardedVideo},
     {NULL, NULL, NULL, NULL},
 };
 

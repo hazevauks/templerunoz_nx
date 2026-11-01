@@ -12,20 +12,15 @@
  * last. The panel is 1280x720; touches are scaled to the view (the rendering
  * size, 1920x1080 by default -- config.ini), top-left origin, as on a phone.
  *
- * CONTROLLERS: Temple Run: Oz 1.7.0 shipped for Android TV too (its manifest
- * has a leanback launcher), so the controllers are presented as one Android
- * gamepad, an NVIDIA Shield controller (dcr_input.h), as dcr_sea_nx does for
- * Crossy Road's InControl. What the game does with each button is still to
- * be seen on hardware (swipes may be needed instead):
- *   A B X Y, L R, L3 R3, +   KeyEvent BUTTON_A B X Y, L1 R1, THUMBL THUMBR, START
- *   left / right stick       MotionEvent AXIS_X Y / AXIS_Z RZ
- *   D-pad                    AXIS_HAT_X HAT_Y
- *   ZL ZR                    AXIS_BRAKE GAS and AXIS_LTRIGGER RTRIGGER
- * Unity registers the pad (InputDevice.getDevice) on its first event; one
- * neutral event is sent on the first frame so InControl attaches it before
- * anyone presses anything. With [debug] capture_with_minus, Minus saves the
- * next frame to the SD card (gl_mesa.c), for looking at exactly what the
- * game drew.
+ * CONTROLLERS: Temple Run: Oz is played with swipes, a double tap and the
+ * phone's tilt, and its menus with a finger; it has no gamepad code. So the
+ * controller works through the touch screen and Android's BACK key only:
+ *   in a run (tro_in_run)   the gestures (swipes, double tap), ZL/ZR tilt,
+ *                           + / - BACK (pause and resume);
+ *   anywhere else           a pointer (sticks, D-pad) with A as the finger
+ *                           under it, B / + / - BACK.
+ * With [debug] capture_with_minus, Minus also saves the next frame to the SD
+ * card (gl_mesa.c), for looking at exactly what the game drew.
  *
  * WIRELESS CONTROLLERS: which player slots may take a controller is the
  * application's call (hid SetSupportedNpadIdType); a controller with no slot to
@@ -105,6 +100,8 @@ static float g_view_sx = 1.0f, g_view_sy = 1.0f; /* panel -> view */
 /* current pointers as the engine last saw them */
 static DcrMotion g_cur;
 static int64_t g_down_ms;
+#define C_IDLE_S 6.0f
+static float g_c_idle = C_IDLE_S; /* seconds the menus' pointer has been left alone */
 static u64 g_ts_held; /* buttons the test script holds (see ts_frame) */
 
 static int64_t now_ms(void) { return (int64_t)(dcr_monotonic_ns() / 1000000ull); }
@@ -246,8 +243,10 @@ static void touch_frame(void) {
   if (moved)
     send_motion(AM_MOVE);
   for (int i = g_cur.count - 1; i >= 0; i--)
-    if (!seen[i] && g_cur.id[i] < 98) /* 98: the gestures' finger; 99: the test script's */
+    if (!seen[i] && g_cur.id[i] < 97) /* 97: the pointer's finger; 98: the gestures'; 99: the test script's */
       ptr_up(g_cur.id[i]);
+  if (ts.count > 0)
+    g_c_idle = C_IDLE_S; /* a real finger: the pointer goes */
 }
 
 /* ------------------------------------------------------------- gestures
@@ -369,29 +368,14 @@ static void tilt_frame(u64 held) {
     g_tilt = g_tilt - step < want ? want : g_tilt - step;
 }
 
-/* -------------------------------------------------------------- gamepad */
-static const struct {
-  u64 button;
-  int keycode;
-} k_pad_keys[] = {
-    {HidNpadButton_A, 96},       /* BUTTON_A: InControl Action1 -- hop */
-    {HidNpadButton_B, 97},       /* BUTTON_B: Action2 -- back */
-    {HidNpadButton_X, 99},       /* BUTTON_X */
-    {HidNpadButton_Y, 100},      /* BUTTON_Y */
-    {HidNpadButton_L, 102},      /* BUTTON_L1 */
-    {HidNpadButton_R, 103},      /* BUTTON_R1 */
-    {HidNpadButton_StickL, 106}, /* BUTTON_THUMBL */
-    {HidNpadButton_StickR, 107}, /* BUTTON_THUMBR */
-    /* + and -: Android's BACK, which Unity reads as Escape. The game's
-     * UIManagerOz.Update hands Escape's release to the screen showing: in a
-     * run it pauses and unpauses, in the menus it goes back, on the title it
-     * asks whether to leave. */
-    {HidNpadButton_Plus, 4},  /* KEYCODE_BACK */
-    {HidNpadButton_Minus, 4}, /* KEYCODE_BACK */
-};
-
-static float g_axis_sent[DCR_AXES];
-static int g_pad_announced;
+/* -------------------------------------------------------------- gamepad
+ * The controller reaches the game only as a player's hands would: through
+ * the touch screen (the gestures, the menus' pointer) and Android's BACK
+ * key. dcr_sea_nx also presents an Android gamepad (keys and axes) for
+ * Crossy Road's InControl; Temple Run: Oz has no gamepad code, and NGUI's
+ * controller navigation (UICamera: submit on joystick button 0, cancel on
+ * button 1, the axes) would act on the menus behind the pointer's back. */
+#define AK_BACK 4 /* KEYCODE_BACK: Unity's Escape */
 
 static void send_key(int action, int code) {
   DcrKey *k = calloc(1, sizeof *k);
@@ -405,18 +389,79 @@ static void send_key(int action, int code) {
   inject("android/view/KeyEvent", k);
 }
 
-static void send_axes(const float *axis) {
-  DcrMotion *m = calloc(1, sizeof *m);
-  if (!m)
-    return;
-  m->action = AM_MOVE;
-  m->count = 1; /* a joystick event carries one pointer */
-  m->source = DCR_SRC_JOYSTICK;
-  m->device_id = DCR_PAD_DEVICE_ID;
-  m->down_time_ms = m->event_time_ms = now_ms();
-  memcpy(m->axis, axis, sizeof m->axis);
-  memcpy(g_axis_sent, axis, sizeof g_axis_sent);
-  inject("android/view/MotionEvent", m);
+/* BACK down while `held`, up when it is let go. The game's UIManagerOz.Update
+ * acts on Escape's release, handing it to the screen showing: a run pauses
+ * and resumes, the menus go back, the title asks whether to leave. */
+static int g_back_down;
+static void back_key(int held) {
+  if (held && !g_back_down)
+    send_key(0 /* ACTION_DOWN */, AK_BACK);
+  else if (!held && g_back_down)
+    send_key(1 /* ACTION_UP */, AK_BACK);
+  g_back_down = held;
+}
+
+/* ---------------------------------------------------------- the pointer
+ * Outside a run (tro_in_run: the menus, the pause menu, the results) the
+ * controller drives a pointer, drawn by tro_cursor.c, as deadspace_nx's
+ * menus do: either stick moves it, the D-pad steps it, A is a finger on the
+ * screen under it for as long as it is held (a list is dragged by moving the
+ * pointer with A down), and B, + or - is BACK. It shows once moved and goes
+ * after 6 s left alone, or when a real finger touches the screen. */
+int tro_in_run(void);                            /* dcr_icall_hooks.c */
+void tro_cursor_set(int show, float x, float y); /* tro_cursor.c */
+
+#define C_FINGER 97
+#define C_SPEED 1.1f /* screen heights a second, at full deflection */
+#define C_STEP 24.0f /* pixels at 720p, a D-pad press */
+static float g_cx = -1.0f, g_cy;
+static int g_c_down;
+
+static void cursor_up(void) {
+  if (g_c_down)
+    ptr_up(C_FINGER);
+  g_c_down = 0;
+}
+
+static float deadzone(float v) { return v > -0.15f && v < 0.15f ? 0.0f : v; }
+
+static void menu_frame(u64 held, u64 down, u64 up, const float *st, float dt) {
+  int w, h;
+  tro_view_size(&w, &h);
+  if (g_cx < 0.0f)
+    g_cx = 0.5f * (float)w, g_cy = 0.5f * (float)h;
+  const float step = C_STEP * (float)h / 720.0f;
+  const float mx = deadzone(st[0]) + deadzone(st[2]), my = deadzone(st[1]) + deadzone(st[3]);
+  float sx = 0.0f, sy = 0.0f;
+  if (down & HidNpadButton_Left) sx -= step;
+  if (down & HidNpadButton_Right) sx += step;
+  if (down & HidNpadButton_Up) sy -= step; /* the screen's y runs down */
+  if (down & HidNpadButton_Down) sy += step;
+  const int moved = mx != 0.0f || my != 0.0f || sx != 0.0f || sy != 0.0f;
+  if (moved) {
+    g_cx += mx * C_SPEED * (float)h * dt + sx;
+    g_cy += -my * C_SPEED * (float)h * dt + sy;
+    g_cx = g_cx < 0.0f ? 0.0f : g_cx > (float)(w - 1) ? (float)(w - 1) : g_cx;
+    g_cy = g_cy < 0.0f ? 0.0f : g_cy > (float)(h - 1) ? (float)(h - 1) : g_cy;
+  }
+  if (moved || (held & HidNpadButton_A))
+    g_c_idle = 0.0f;
+  else
+    g_c_idle += dt;
+  if (down & HidNpadButton_A) {
+    ptr_down(C_FINGER, g_cx, g_cy);
+    g_c_down = find_ptr(C_FINGER) >= 0;
+  } else if (g_c_down && moved) {
+    int i = find_ptr(C_FINGER);
+    if (i >= 0) {
+      g_cur.x[i] = g_cx;
+      g_cur.y[i] = g_cy;
+      send_motion(AM_MOVE);
+    }
+  }
+  if (up & HidNpadButton_A)
+    cursor_up();
+  back_key((held & (HidNpadButton_B | HidNpadButton_Plus | HidNpadButton_Minus)) != 0);
 }
 
 static const char *slot_name(int i, char *buf, size_t cap) {
@@ -678,48 +723,41 @@ static void pad_frame(void) {
   u64 down = held & ~g_held_sent;
   u64 up = g_held_sent & ~held;
   g_held_sent = held;
-  if (dcr_config()->gestures)
-    gestures_from_pad(down);
-  tilt_frame(held);
+
+  static u64 last_tick;
+  const u64 tick = armGetSystemTick();
+  float dt = last_tick ? (float)armTicksToNs(tick - last_tick) * 1e-9f : 1.0f / 60.0f;
+  dt = dt < 0.001f ? 0.001f : dt > 0.05f ? 0.05f : dt; /* a loading frame does not fling the pointer */
+  last_tick = tick;
+
+  /* a run or a menu (tro_in_run); on the change, what the other side held
+   * is let go, and a button held across it does nothing new */
+  const int run = tro_in_run();
+  static int was_run = -1;
+  if (run != was_run) {
+    cursor_up();
+    back_key(0);
+    if (was_run >= 0)
+      debugPrintf("[input] %s\n", run ? "a run: the game's gestures" : "a menu: the pointer");
+    was_run = run;
+    down = up = 0;
+  }
 
   /* a capture stalls the game ~4 s on hardware (a 1280x720 BMP to the card):
    * only on request, [debug] capture_with_minus */
   if ((down & HidNpadButton_Minus) && dcr_config()->capture_minus)
     dcr_gl_request_capture();
 
-  for (unsigned i = 0; i < sizeof k_pad_keys / sizeof k_pad_keys[0]; i++) {
-    if (down & k_pad_keys[i].button)
-      send_key(0 /* ACTION_DOWN */, k_pad_keys[i].keycode);
-    if (up & k_pad_keys[i].button)
-      send_key(1 /* ACTION_UP */, k_pad_keys[i].keycode);
+  if (run) {
+    if (dcr_config()->gestures)
+      gestures_from_pad(down);
+    tilt_frame(held);
+    back_key((held & (HidNpadButton_Plus | HidNpadButton_Minus)) != 0);
+  } else {
+    tilt_frame(0);
+    menu_frame(held, down, up, st4, dt);
   }
-
-  /* Android's axis conventions: stick and hat Y point DOWN. */
-  float axis[DCR_AXES] = {0};
-  axis[AXIS_X] = st4[0];
-  axis[AXIS_Y] = -st4[1];
-  axis[AXIS_Z] = st4[2];
-  axis[AXIS_RZ] = -st4[3];
-  axis[AXIS_HAT_X] = (held & HidNpadButton_Left) ? -1.0f : (held & HidNpadButton_Right) ? 1.0f : 0.0f;
-  axis[AXIS_HAT_Y] = (held & HidNpadButton_Up) ? -1.0f : (held & HidNpadButton_Down) ? 1.0f : 0.0f;
-  /* The game handles one new press per frame (KlicktockInput.InputManager:
-   * `if A pressed ... else if Right pressed ...`), so A and a D-pad direction
-   * pressed in the same frame would lose the direction. The direction goes to
-   * the engine one frame later instead. */
-  if ((down & HidNpadButton_A) && g_axis_sent[AXIS_HAT_X] == 0.0f && g_axis_sent[AXIS_HAT_Y] == 0.0f) {
-    axis[AXIS_HAT_X] = 0.0f;
-    axis[AXIS_HAT_Y] = 0.0f;
-  }
-  /* triggers: the 2017 profile reads GAS/BRAKE, SEA's older one L/RTRIGGER */
-  axis[AXIS_BRAKE] = axis[AXIS_LTRIGGER] = (held & HidNpadButton_ZL) ? 1.0f : 0.0f;
-  axis[AXIS_GAS] = axis[AXIS_RTRIGGER] = (held & HidNpadButton_ZR) ? 1.0f : 0.0f;
-  if (!g_pad_announced || memcmp(axis, g_axis_sent, sizeof axis) != 0) {
-    if (!g_pad_announced)
-      debugPrintf("[input] gamepad \"%s\" (device %d) announced to the engine\n", DCR_PAD_NAME,
-                  DCR_PAD_DEVICE_ID);
-    g_pad_announced = 1;
-    send_axes(axis);
-  }
+  tro_cursor_set(!run && g_c_idle < C_IDLE_S, g_cx, g_cy);
 }
 
 /* ------------------------------------------------------------ test script

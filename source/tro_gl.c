@@ -19,7 +19,8 @@
  * scissor, blits and reads are moved right by tro_view_x(). The viewport and
  * scissor the game last asked for are re-applied when it switches between
  * the default framebuffer and its own (it skips setting one it believes
- * set). Before each swap the bars at the sides are painted black.
+ * set). Before each swap the bars at the sides are painted black, and the
+ * menus' pointer is drawn (tro_cursor.c).
  *
  * With [debug] dump_failed_shaders, the source and the driver's message of
  * every shader that fails to compile (the first 32) are appended to
@@ -279,7 +280,9 @@ static void w_glGetIntegerv(GLenum pname, GLint *v) {
     v[0] -= dx();
 }
 
-void port_gl_before_swap(void) {
+void tro_cursor_draw(void); /* tro_cursor.c */
+
+static void paint_bars(void) {
   int ox = tro_view_x();
   if (!ox)
     return;
@@ -309,6 +312,13 @@ void port_gl_before_swap(void) {
     glDisable(GL_SCISSOR_TEST);
   if (draw)
     glBindFramebuffer(FB_DRAW, (GLuint)draw);
+}
+
+/* The bars, then the menus' pointer over everything. Called straight into
+ * Mesa, so none of the wrappers above sees these calls. */
+void port_gl_before_swap(void) {
+  paint_bars();
+  tro_cursor_draw();
 }
 
 /* ================================================================== hook */

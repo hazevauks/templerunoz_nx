@@ -22,7 +22,8 @@
  *     (dcr_input.c), it reads a phone turned that far: gravity of 1 g, up to
  *     30 degrees to the side. The game uses only the normalized x
  *     (TouchInput.getAccelerometerForceX); y and z keep the vector a real
- *     one. With no tilt the engine's own reading stands.
+ *     one. With no tilt the engine's own reading stands. Its calls also
+ *     tell whether a run is going (tro_in_run).
  * MIT.
  */
 #include <math.h>
@@ -73,11 +74,22 @@ static int w_SetUrl(void *self, void *url) {
 }
 
 float dcr_input_tilt(void); /* dcr_input.c: -1 (ZL) .. 1 (ZR) */
+uint64_t dcr_boot_frames(void); /* dcr_boot.c */
+
+/* The game reads the accelerometer first thing in GameInput.update, which
+ * GameController.HandleControls calls only while a run is going (started,
+ * not paused): a read in the last few frames means "in a run", and the
+ * controller plays it; otherwise it drives the menus' pointer (dcr_input.c). */
+static volatile uint64_t g_accel_frame;
+static volatile int g_accel_seen;
+int tro_in_run(void) { return g_accel_seen && dcr_boot_frames() - g_accel_frame <= 3; }
 
 #define TILT_MAX_RAD 0.5235988f /* 30 degrees */
 typedef void (*get_acceleration_fn)(float *v);
 static get_acceleration_fn o_get_acceleration;
 static void w_get_acceleration(float *v) {
+  g_accel_frame = dcr_boot_frames();
+  g_accel_seen = 1;
   o_get_acceleration(v);
   float t = dcr_input_tilt();
   if (t == 0.0f || !v)

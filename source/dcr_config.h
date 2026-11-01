@@ -12,6 +12,7 @@ typedef struct {
   int log_jni;      /* [debug] log_java_calls */
   int gestures;     /* [controls] buttons_make_swipes */
   int tilt;         /* [controls] tilt_with_zl_zr */
+  int ad_rewards;   /* [game] ad_rewards (tro_ads.c) */
   int capture_minus; /* [debug] capture_with_minus */
   int dump_shaders;  /* [debug] dump_failed_shaders */
 } DcrConfig;

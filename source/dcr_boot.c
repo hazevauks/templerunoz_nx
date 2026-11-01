@@ -212,6 +212,8 @@ int dcr_boot_run(void) {
     /* Input first: nativeRender drains the engine's input queue before the
      * player loop runs. */
     dcr_input_frame();
+    void tro_ads_frame(void);
+    tro_ads_frame(); /* a rewarded video's answers, when one was "shown" (tro_ads.c) */
     jni_looper_run_engine(); /* what the engine posted to its own looper */
     dcr_boost_frame_begin();
     dcr_prof_frame_begin();
