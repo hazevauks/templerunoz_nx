@@ -15,8 +15,17 @@
  *   Networking.UnityWebRequest::SetUrl(string)
  *     Logs every request URL, so the log shows where the game's data
  *     requests go.
+ *
+ * And Temple Run: Oz's own:
+ *   Input::INTERNAL_get_acceleration(out Vector3)
+ *     The accelerometer, which reads zero here (no sensor). While ZL/ZR tilt
+ *     (dcr_input.c), it reads a phone turned that far: gravity of 1 g, up to
+ *     30 degrees to the side. The game uses only the normalized x
+ *     (TouchInput.getAccelerometerForceX); y and z keep the vector a real
+ *     one. With no tilt the engine's own reading stands.
  * MIT.
  */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <switch.h>
@@ -63,6 +72,22 @@ static int w_SetUrl(void *self, void *url) {
   return o_SetUrl(self, url);
 }
 
+float dcr_input_tilt(void); /* dcr_input.c: -1 (ZL) .. 1 (ZR) */
+
+#define TILT_MAX_RAD 0.5235988f /* 30 degrees */
+typedef void (*get_acceleration_fn)(float *v);
+static get_acceleration_fn o_get_acceleration;
+static void w_get_acceleration(float *v) {
+  o_get_acceleration(v);
+  float t = dcr_input_tilt();
+  if (t == 0.0f || !v)
+    return;
+  float a = t * TILT_MAX_RAD, c = cosf(a);
+  v[0] = sinf(a);
+  v[1] = -0.6f * c; /* a phone held up in front of the player */
+  v[2] = -0.8f * c;
+}
+
 static const struct {
   const char *name;
   void *wrapper;
@@ -70,6 +95,7 @@ static const struct {
 } g_wrap[] = {
     {"UnityEngine.AssetBundle::LoadFromMemory", (void *)w_LoadFromMemory, (void **)&o_LoadFromMemory},
     {"UnityEngine.Networking.UnityWebRequest::SetUrl", (void *)w_SetUrl, (void **)&o_SetUrl},
+    {"UnityEngine.Input::INTERNAL_get_acceleration", (void *)w_get_acceleration, (void **)&o_get_acceleration},
 };
 
 typedef void (*add_icall_fn)(const char *name, const void *fn);

@@ -87,9 +87,16 @@ Choreographer VSYNC pump.
          the second run (17 entries); a full run to confirm
 2. **Controls**: the buttons make the game's own gestures (`dcr_input.c`,
    "gestures"): a synthetic finger swipes up/down/left/right or double-taps
-   from the middle of the picture. Tilt off.
-   - [ ] To tune on hardware: the swipe length (¼ of the view's height) and
-         speed (4 frames), and the double tap's spacing (50 ms)
+   from the middle of the picture.
+   - [x] Swipes from A/B/X/Y, D-pad, left stick, L/R: work on hardware (2026-11-01)
+   - [ ] The double tap (X/Y): to try on hardware (spacing 50 ms)
+   - [ ] + / −: Android BACK (Unity's Escape). `UIManagerOz.Update` hands
+         Escape's release to the screen showing: `UIInGameViewControllerOz`
+         pauses/unpauses, menus go back, the title asks "leave game?"
+   - [ ] ZL / ZR tilt: the game reads `Input.acceleration.normalized.x`
+         (`TouchInput.getAccelerometerForceX`); `dcr_icall_hooks.c` wraps
+         `Input::INTERNAL_get_acceleration` and reports a phone turned up to
+         30° (ramp ~140 ms). Sign and strength to confirm on hardware
 3. **Features**
 
 ### Hardware run 1 (2026-11-01)

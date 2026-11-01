@@ -11,7 +11,7 @@
 #include "rt_cfg.h"
 #include "util.h"
 
-static DcrConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1, .gestures = 1};
+static DcrConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1, .gestures = 1, .tilt = 1};
 
 const DcrConfig *dcr_config(void) { return &g_cfg; }
 
@@ -21,6 +21,11 @@ static const CfgOpt k_opts[] = {
      "# down slides; left/right (D-pad, stick, L/R) turn and change lane; X or Y\n"
      "# spends the power-up (the double tap). false: touch only.",
      CFG_BOOL, NULL, &g_cfg.gestures},
+    {"controls", "tilt_with_zl_zr", "true",
+     "ZL tilts left and ZR tilts right, as turning the phone would (coins at\n"
+     "# the side of the path, the balloon). The game's own Settings may turn\n"
+     "# tilt off too.",
+     CFG_BOOL, NULL, &g_cfg.tilt},
     CFG_ROW_RESOLUTION("auto",
                        "Rendering resolution: auto (1080 if docked when the game starts, 720 in\n"
                        "# handheld), 1080 or 720. The Switch scales the picture to the screen either\n"
@@ -53,10 +58,11 @@ static void apply(void) {
   g_cfg.res_w = rt->res_w;
   g_cfg.res_h = rt->res_h;
   int docked = appletGetOperationMode() == AppletOperationMode_Console;
-  debugPrintf("[config] %dx%d (%s, %s), buttons make swipes %s, CPU boost %s, profiler %s, Java call log %s\n",
+  debugPrintf("[config] %dx%d (%s, %s), buttons make swipes %s, ZL/ZR tilt %s, CPU boost %s, profiler %s, "
+              "Java call log %s\n",
               g_cfg.res_w, g_cfg.res_h, rt_config_get("display", "resolution"), docked ? "docked" : "handheld",
-              g_cfg.gestures ? "on" : "off", g_cfg.boost ? "on" : "off", g_cfg.profile ? "on" : "off",
-              g_cfg.log_jni ? "on" : "off");
+              g_cfg.gestures ? "on" : "off", g_cfg.tilt ? "on" : "off", g_cfg.boost ? "on" : "off",
+              g_cfg.profile ? "on" : "off", g_cfg.log_jni ? "on" : "off");
 }
 
 static const CfgTable k_table = {

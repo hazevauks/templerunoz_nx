@@ -249,13 +249,13 @@ static void touch_frame(void) {
  * Temple Run: Oz is played with swipes and one double tap (its
  * TouchInputController: TrySwipe, TryDoubleTap): up jumps, down slides,
  * left/right turn at a corner and change lane on a straight, a double tap
- * spends the power-up; the balloon is steered with the same swipes. So the
+ * spends the power-up; the balloon is steered with the same swipes (and the
+ * tilt, below). So the
  * controller makes those gestures with a finger of its own, as a player's
  * would: a swipe is down, two moves of a quarter of the view's height, up
  * (4 frames, ~66 ms); a double tap is down/up twice, 50 ms apart, both from
  * the middle of the picture. Presses queue (a quick left-left is two
- * swipes), and a gesture waits while a real finger is on the screen.
- * Tilt stays off: the game's accelerometer reads zero. */
+ * swipes), and a gesture waits while a real finger is on the screen. */
 #define G_FINGER 98
 enum { G_UP, G_DOWN, G_LEFT, G_RIGHT, G_DTAP };
 static u8 g_gq[8];
@@ -322,7 +322,8 @@ static u64 stick_dirs(float x, float y) {
 
 /* The buttons' gestures (the player's choice of 2026-11-01): A, B, D-pad up,
  * stick up jump; D-pad down, stick down slide; D-pad left/right, stick
- * left/right, L/R turn; X, Y spend the power-up. */
+ * left/right, L/R turn; X, Y spend the power-up. (+ and - are BACK, ZL and
+ * ZR the tilt.) */
 static void gestures_from_pad(u64 down) {
   if (down & (HidNpadButton_A | HidNpadButton_B | HidNpadButton_Up | STK_UP))
     gesture_push(G_UP);
@@ -334,6 +335,29 @@ static void gestures_from_pad(u64 down) {
     gesture_push(G_RIGHT);
   if (down & (HidNpadButton_X | HidNpadButton_Y))
     gesture_push(G_DTAP);
+}
+
+/* ---------------------------------------------------------------- tilt
+ * The game tilts with Input.acceleration.normalized.x (TouchInput.
+ * getAccelerometerForceX). ZL tilts left and ZR right: the amount ramps to
+ * full in ~140 ms and back on release, as a hand would turn the phone, and
+ * dcr_icall_hooks.c turns it into the accelerometer's reading. */
+static float g_tilt;
+float dcr_input_tilt(void) { return g_tilt; }
+
+static void tilt_frame(u64 held) {
+  float want = 0.0f;
+  if (dcr_config()->tilt) {
+    if (held & HidNpadButton_ZR)
+      want += 1.0f;
+    if (held & HidNpadButton_ZL)
+      want -= 1.0f;
+  }
+  const float step = 0.12f;
+  if (g_tilt < want)
+    g_tilt = g_tilt + step > want ? want : g_tilt + step;
+  else if (g_tilt > want)
+    g_tilt = g_tilt - step < want ? want : g_tilt - step;
 }
 
 /* -------------------------------------------------------------- gamepad */
@@ -349,7 +373,12 @@ static const struct {
     {HidNpadButton_R, 103},      /* BUTTON_R1 */
     {HidNpadButton_StickL, 106}, /* BUTTON_THUMBL */
     {HidNpadButton_StickR, 107}, /* BUTTON_THUMBR */
-    {HidNpadButton_Plus, 108},   /* BUTTON_START -- pause */
+    /* + and -: Android's BACK, which Unity reads as Escape. The game's
+     * UIManagerOz.Update hands Escape's release to the screen showing: in a
+     * run it pauses and unpauses, in the menus it goes back, on the title it
+     * asks whether to leave. */
+    {HidNpadButton_Plus, 4},  /* KEYCODE_BACK */
+    {HidNpadButton_Minus, 4}, /* KEYCODE_BACK */
 };
 
 static float g_axis_sent[DCR_AXES];
@@ -642,6 +671,7 @@ static void pad_frame(void) {
   g_held_sent = held;
   if (dcr_config()->gestures)
     gestures_from_pad(down);
+  tilt_frame(held);
 
   /* a capture stalls the game ~4 s on hardware (a 1280x720 BMP to the card):
    * only on request, [debug] capture_with_minus */

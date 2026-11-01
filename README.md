@@ -42,9 +42,12 @@ The controller makes the game's own swipes and double tap:
 | D-pad down, left stick down | slide (swipe down) |
 | D-pad left/right, left stick left/right, L / R | turn, change lane, steer the balloon (swipe left/right) |
 | X, Y | power-up (double tap) |
+| ZL / ZR | tilt left / right (coins at the side of the path, the balloon) |
+| + / − | pause and resume; back in the menus (Android's Back button) |
 | Touch screen | as on a phone (handheld) |
 
-Tilt is off. `buttons_make_swipes = false` in `config.ini` leaves touch only.
+In `config.ini`, `buttons_make_swipes = false` leaves touch only and
+`tilt_with_zl_zr = false` turns the tilt off.
 
 ## Settings
 
