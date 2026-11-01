@@ -32,6 +32,20 @@ updates itself.
 To remove it, delete `sd:/switch/templerunoz_nx/` and the folder under
 `atmosphere/contents/` named in `title_id.txt`.
 
+## Controls
+
+The controller makes the game's own swipes and double tap:
+
+| Switch | Game |
+| --- | --- |
+| A, B, D-pad up, left stick up | jump (swipe up) |
+| D-pad down, left stick down | slide (swipe down) |
+| D-pad left/right, left stick left/right, L / R | turn, change lane, steer the balloon (swipe left/right) |
+| X, Y | power-up (double tap) |
+| Touch screen | as on a phone (handheld) |
+
+Tilt is off. `buttons_make_swipes = false` in `config.ini` leaves touch only.
+
 ## Settings
 
 `sd:/switch/templerunoz_nx/config.ini` is written on the first start. Each

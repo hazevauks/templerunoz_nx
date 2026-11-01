@@ -11,12 +11,16 @@
 #include "rt_cfg.h"
 #include "util.h"
 
-static DcrConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1};
+static DcrConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1, .gestures = 1};
 
 const DcrConfig *dcr_config(void) { return &g_cfg; }
 
 static const CfgOpt k_opts[] = {
-    CFG_ROW_SWAP_AB("Swap A and B (by default B jumps and confirms, as on a Switch).", &g_cfg.swap_ab),
+    {"controls", "buttons_make_swipes", "true",
+     "The controller plays the game's swipes: A, B, up (D-pad or stick) jump;\n"
+     "# down slides; left/right (D-pad, stick, L/R) turn and change lane; X or Y\n"
+     "# spends the power-up (the double tap). false: touch only.",
+     CFG_BOOL, NULL, &g_cfg.gestures},
     CFG_ROW_RESOLUTION("auto",
                        "Rendering resolution: auto (1080 if docked when the game starts, 720 in\n"
                        "# handheld), 1080 or 720. The Switch scales the picture to the screen either\n"
@@ -49,9 +53,9 @@ static void apply(void) {
   g_cfg.res_w = rt->res_w;
   g_cfg.res_h = rt->res_h;
   int docked = appletGetOperationMode() == AppletOperationMode_Console;
-  debugPrintf("[config] %dx%d (%s, %s), A/B %s, CPU boost %s, profiler %s, Java call log %s\n", g_cfg.res_w,
-              g_cfg.res_h, rt_config_get("display", "resolution"), docked ? "docked" : "handheld",
-              g_cfg.swap_ab ? "swapped" : "as labelled", g_cfg.boost ? "on" : "off", g_cfg.profile ? "on" : "off",
+  debugPrintf("[config] %dx%d (%s, %s), buttons make swipes %s, CPU boost %s, profiler %s, Java call log %s\n",
+              g_cfg.res_w, g_cfg.res_h, rt_config_get("display", "resolution"), docked ? "docked" : "handheld",
+              g_cfg.gestures ? "on" : "off", g_cfg.boost ? "on" : "off", g_cfg.profile ? "on" : "off",
               g_cfg.log_jni ? "on" : "off");
 }
 

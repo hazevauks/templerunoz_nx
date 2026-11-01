@@ -241,8 +241,99 @@ static void touch_frame(void) {
   if (moved)
     send_motion(AM_MOVE);
   for (int i = g_cur.count - 1; i >= 0; i--)
-    if (!seen[i] && g_cur.id[i] != 99) /* 99: the test script's finger */
+    if (!seen[i] && g_cur.id[i] < 98) /* 98: the gestures' finger; 99: the test script's */
       ptr_up(g_cur.id[i]);
+}
+
+/* ------------------------------------------------------------- gestures
+ * Temple Run: Oz is played with swipes and one double tap (its
+ * TouchInputController: TrySwipe, TryDoubleTap): up jumps, down slides,
+ * left/right turn at a corner and change lane on a straight, a double tap
+ * spends the power-up; the balloon is steered with the same swipes. So the
+ * controller makes those gestures with a finger of its own, as a player's
+ * would: a swipe is down, two moves of a quarter of the view's height, up
+ * (4 frames, ~66 ms); a double tap is down/up twice, 50 ms apart, both from
+ * the middle of the picture. Presses queue (a quick left-left is two
+ * swipes), and a gesture waits while a real finger is on the screen.
+ * Tilt stays off: the game's accelerometer reads zero. */
+#define G_FINGER 98
+enum { G_UP, G_DOWN, G_LEFT, G_RIGHT, G_DTAP };
+static u8 g_gq[8];
+static int g_gq_n, g_g_step = -1, g_g_kind;
+
+static void gesture_push(int kind) {
+  if (g_gq_n < (int)sizeof g_gq)
+    g_gq[g_gq_n++] = (u8)kind;
+}
+
+static void gesture_frame(void) {
+  if (g_g_step < 0) {
+    if (!g_gq_n || g_cur.count)
+      return;
+    g_g_kind = g_gq[0];
+    memmove(g_gq, g_gq + 1, (size_t)--g_gq_n);
+    g_g_step = 0;
+  }
+  int w, h;
+  dcr_window_size(&w, &h);
+  const float cx = 0.5f * (float)w, cy = 0.55f * (float)h, d = 0.25f * (float)h;
+  const int s = g_g_step++;
+  if (g_g_kind == G_DTAP) {
+    if (s == 0 || s == 3)
+      ptr_down(G_FINGER, cx, cy);
+    else if (s == 1 || s == 4)
+      ptr_up(G_FINGER);
+    if (s >= 4)
+      g_g_step = -1;
+    return;
+  }
+  const float dx = g_g_kind == G_LEFT ? -d : g_g_kind == G_RIGHT ? d : 0.0f;
+  const float dy = g_g_kind == G_UP ? -d : g_g_kind == G_DOWN ? d : 0.0f;
+  if (s == 0) {
+    ptr_down(G_FINGER, cx, cy);
+  } else if (s <= 2) {
+    int i = find_ptr(G_FINGER);
+    if (i >= 0) {
+      g_cur.x[i] = cx + dx * (float)s * 0.5f;
+      g_cur.y[i] = cy + dy * (float)s * 0.5f;
+      send_motion(AM_MOVE);
+    }
+  } else {
+    ptr_up(G_FINGER);
+    g_g_step = -1;
+  }
+}
+
+/* The left stick as four direction "buttons", pressed past half-way along
+ * its stronger axis and released under 0.3, so a held stick swipes once. */
+#define STK_UP HidNpadButton_StickLUp
+#define STK_DOWN HidNpadButton_StickLDown
+#define STK_LEFT HidNpadButton_StickLLeft
+#define STK_RIGHT HidNpadButton_StickLRight
+static u64 stick_dirs(float x, float y) {
+  static u64 held;
+  const float ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, m = ax > ay ? ax : ay;
+  if (m < 0.3f)
+    held = 0;
+  else if (m > 0.5f && !held)
+    held = ax > ay ? (x < 0 ? STK_LEFT : STK_RIGHT) : (y > 0 ? STK_UP : STK_DOWN);
+  return held;
+}
+
+/* The buttons' gestures (the player's choice of 2026-11-01): A, B, D-pad up,
+ * stick up jump; D-pad down, stick down slide; D-pad left/right, stick
+ * left/right, L/R turn; X, Y spend the power-up. */
+static void gestures_from_pad(u64 down) {
+  if (down & (HidNpadButton_A | HidNpadButton_B | HidNpadButton_Up | STK_UP))
+    gesture_push(G_UP);
+  if (down & (HidNpadButton_Down | STK_DOWN))
+    gesture_push(G_DOWN);
+  if (down & (HidNpadButton_Left | HidNpadButton_L | STK_LEFT))
+    gesture_push(G_LEFT);
+  if (down & (HidNpadButton_Right | HidNpadButton_R | STK_RIGHT))
+    gesture_push(G_RIGHT);
+  if (down & (HidNpadButton_X | HidNpadButton_Y))
+    gesture_push(G_DTAP);
 }
 
 /* -------------------------------------------------------------- gamepad */
@@ -541,11 +632,16 @@ static void pad_frame(void) {
   PadState *pad = active >= 0 ? &g_pads[active] : NULL;
   float st4[4] = {0};
   u64 held = (pad ? slot_read(active, st4) : 0) | g_ts_held; /* + the test script's */
+  /* the stick's directions are worked out here (a sideways Joy-Con's stick
+   * is turned with it by slot_read), not taken from hid */
+  held = (held & ~(u64)(STK_UP | STK_DOWN | STK_LEFT | STK_RIGHT)) | stick_dirs(st4[0], st4[1]);
   /* against what the game last saw: a change of controller releases the old
    * one's buttons and presses the new one's */
   u64 down = held & ~g_held_sent;
   u64 up = g_held_sent & ~held;
   g_held_sent = held;
+  if (dcr_config()->gestures)
+    gestures_from_pad(down);
 
   /* a capture stalls the game ~4 s on hardware (a 1280x720 BMP to the card):
    * only on request, [debug] capture_with_minus */
@@ -706,5 +802,6 @@ void dcr_input_frame(void) {
   ts_frame();
   touch_frame();
   pad_frame();
+  gesture_frame();
   rumble_frame();
 }

@@ -5,7 +5,8 @@ A port of **Temple Run: Oz 1.7.0** (com.disney.TempleRunOz.goo, versionCode
 [android32](https://github.com/aks796/android32) runtime (a submodule at
 `runtime/`).
 
-State: **first build, not yet run on hardware.** Built in GitHub Actions
+State: **boots on hardware** to the title and the menus at 60 fps, with
+sound (first run 2026-11-01). Built in GitHub Actions
 (`.github/workflows/build.yml`).
 
 ## The game
@@ -74,14 +75,36 @@ Choreographer VSYNC pump.
    - [x] Libraries load and every import binds (on paper: 0 missing)
    - [x] Offsets for Unity 5.3.5f1 / this libmono
    - [x] Builds in GitHub Actions
-   - [ ] First hardware run: `debug.log` / `crash.log`
-   - [ ] The game's Java calls (the log's "unhandled" list)
-   - [ ] Graphics: **portrait** rendering (an off-screen portrait framebuffer,
-         pillarboxed on the landscape screen; a vertical "TATE" option)
-   - [ ] Audio (FMOD's Java output → audout)
-   - [ ] Saves (PlayerPrefs = SharedPreferences, `dcr_prefs.c`)
-2. **Controls**: swipes (turn, jump, slide) and tilt from the buttons and sticks
+   - [x] First hardware run: title and menus at 60 fps; FMOD 24 kHz → audout 48 kHz
+   - [x] The game's Java calls: the bundle version (a null one broke PLAY),
+         Tapjoy's instance; the rest are ads/analytics no-ops
+   - [x] Graphics: **landscape works** — the game lays itself out for 16:9
+         (its Android TV build), with nothing stretched; a portrait
+         (pillarboxed / TATE) mode is optional, not needed
+   - [ ] Shadow shaders: `tro_gl.c` maps `shadow2DProjEXT` for ESSL 3.00 —
+         to confirm on hardware (no `[gl] error` lines)
+   - [ ] Saves (PlayerPrefs = SharedPreferences, `dcr_prefs.c`): loaded on
+         the second run (17 entries); a full run to confirm
+2. **Controls**: the buttons make the game's own gestures (`dcr_input.c`,
+   "gestures"): a synthetic finger swipes up/down/left/right or double-taps
+   from the middle of the picture. Tilt off.
+   - [ ] To tune on hardware: the swipe length (¼ of the view's height) and
+         speed (4 frames), and the double tap's spacing (50 ms)
 3. **Features**
+
+### Hardware run 1 (2026-11-01)
+
+- Setup rewrote the APK stored (1726 entries, 178 MB), then unpacked the
+  three libraries; every self-test passed (JIT, signals, scheduler, audio,
+  condvars, files).
+- 17/17 offsets guarded and live; Mono's GC bridge stopped the world 20 times
+  in the first 20 s (longest 25 ms).
+- 1594 GL errors, all from shadow shaders (`shadow2DProjEXT` then the
+  `mix()`/`clamp()` errors on its result).
+- PLAY threw FormatException (null `getBundleVersion()`).
+- Minus saved three 1280x720 BMPs, 4 s each: now `[debug] capture_with_minus`.
+- A small black box with a green border and "--" sits in the top-left
+  corner: it is the game's (nothing of the port draws there); to identify.
 
 ## Testing
 
