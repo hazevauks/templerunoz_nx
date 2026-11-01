@@ -66,6 +66,7 @@
 #include "dcr_time.h"
 #include "gl_layer.h"
 #include "rt_window.h"
+#include "tro_view.h"
 #include "util.h"
 
 #define AM_DOWN 0
@@ -173,7 +174,7 @@ static void send_motion(int action) {
   m->source = SRC_TOUCH;
   if (g_logged_touches < 4 && ((action & 0xff) == AM_DOWN || (action & 0xff) == AM_UP)) {
     int w, h;
-    dcr_window_size(&w, &h);
+    tro_view_size(&w, &h);
     g_logged_touches++;
     debugPrintf("[input] touch %s at (%.0f, %.0f); view %dx%d%s\n",
                 (action & 0xff) == AM_DOWN ? "down" : "up", m->x[0], m->y[0], w, h,
@@ -224,8 +225,12 @@ static void touch_frame(void) {
   int moved = 0;
   for (int k = 0; k < ts.count && k < 8; k++) {
     int id = (int)ts.touches[k].finger_id;
-    /* panel space (1280x720) -> view space (the rendering size) */
-    float x = (float)ts.touches[k].x * g_view_sx, y = (float)ts.touches[k].y * g_view_sy;
+    /* panel space (1280x720) -> the window (the rendering size) -> the game's
+     * picture, centred in it (tro_view.c); a touch on a bar is at its edge */
+    int vw;
+    tro_view_size(&vw, NULL);
+    float x = (float)ts.touches[k].x * g_view_sx - (float)tro_view_x(), y = (float)ts.touches[k].y * g_view_sy;
+    x = x < 0.0f ? 0.0f : x > (float)(vw - 1) ? (float)(vw - 1) : x;
     int i = find_ptr(id);
     if (i < 0) {
       ptr_down(id, x, y);
@@ -253,8 +258,8 @@ static void touch_frame(void) {
  * tilt, below). So the
  * controller makes those gestures with a finger of its own, as a player's
  * would: a swipe is down, two moves of a quarter of the view's height, up
- * (4 frames, ~66 ms); a double tap is down/up twice, 50 ms apart, both from
- * the middle of the picture. Presses queue (a quick left-left is two
+ * (4 frames, ~66 ms); a double tap is two taps of 3 frames, 5 frames apart
+ * (~180 ms in all), both from the middle of the picture. Presses queue (a quick left-left is two
  * swipes), and a gesture waits while a real finger is on the screen. */
 #define G_FINGER 98
 enum { G_UP, G_DOWN, G_LEFT, G_RIGHT, G_DTAP };
@@ -275,15 +280,19 @@ static void gesture_frame(void) {
     g_g_step = 0;
   }
   int w, h;
-  dcr_window_size(&w, &h);
+  tro_view_size(&w, &h);
   const float cx = 0.5f * (float)w, cy = 0.55f * (float)h, d = 0.25f * (float)h;
   const int s = g_g_step++;
   if (g_g_kind == G_DTAP) {
-    if (s == 0 || s == 3)
+    /* each tap held 3 frames, 5 frames apart: the game's double-tap
+     * coroutine (Multitouch.TryDoubleTap) steps once a frame on Time.time,
+     * within 0.25 / 0.5 s windows, and missed taps 1 frame long and 2 apart
+     * (hardware 2026-11-01: only a second press of X spent the power-up) */
+    if (s == 0 || s == 8)
       ptr_down(G_FINGER, cx, cy);
-    else if (s == 1 || s == 4)
+    else if (s == 3 || s == 11)
       ptr_up(G_FINGER);
-    if (s >= 4)
+    if (s >= 11)
       g_g_step = -1;
     return;
   }
@@ -795,7 +804,7 @@ static void ts_frame(void) {
       continue;
     g_ts[i].done = 1;
     int w, h;
-    dcr_window_size(&w, &h);
+    tro_view_size(&w, &h);
     switch (g_ts[i].op) {
     case 't':
       if (!g_ts_tap_frames) {

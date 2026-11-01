@@ -30,6 +30,12 @@ static const CfgOpt k_opts[] = {
                        "Rendering resolution: auto (1080 if docked when the game starts, 720 in\n"
                        "# handheld), 1080 or 720. The Switch scales the picture to the screen either\n"
                        "# way."),
+    {"display", "aspect", "9:16",
+     "The shape of the game's picture, centred with black bars at the sides:\n"
+     "# 9:16 (a phone held upright, as the game was made for), 3:4 (a tablet's:\n"
+     "# a bigger picture) or 16:9 (the whole screen; some menus then show\n"
+     "# panels that should wait off-screen).",
+     CFG_CHOICE, "9:16,3:4,16:9", &g_cfg.aspect},
     CFG_ROW_BOOST("CPU at 1785 MHz while the game starts (until its title menu, through\n"
                   "# the logos) and inside loading frames (those over 50 ms), normal otherwise.",
                   &g_cfg.boost),

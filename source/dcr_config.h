@@ -4,6 +4,7 @@
 
 typedef struct {
   int res_w, res_h; /* [display] resolution: 1080 / 720 / auto */
+  int aspect;       /* [display] aspect: 0 9:16, 1 3:4, 2 16:9 (tro_view.c) */
   int boost;        /* [performance] boost_cpu_when_loading */
   int gl_selftest;  /* [debug] gl_selftest */
   int profile;      /* [debug] profile_long_frames */

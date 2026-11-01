@@ -35,6 +35,7 @@
 #include "dcr_prefs.h"
 #include "dcr_time.h"
 #include "dcr_jni_unity.h"
+#include "tro_view.h"
 #include "util.h"
 
 void dcr_window_size(int *w, int *h);   /* android_ndk.c */
@@ -62,8 +63,9 @@ JNI_H_DECL(jni_h_www_isAlive); JNI_H_DECL(jni_h_www_join);
 #define OBB_DIR EXT_ROOT "/Android/obb/" DCR_PKG_NAME
 
 /* ============================ small helpers =============================== */
-static int win_w(void) { int w, h; dcr_window_size(&w, &h); return w; }
-static int win_h(void) { int w, h; dcr_window_size(&w, &h); return h; }
+/* the game's picture (tro_view.c: portrait, inside the landscape window) */
+static int win_w(void) { int w, h; tro_view_size(&w, &h); return w; }
+static int win_h(void) { int w, h; tro_view_size(&w, &h); return h; }
 
 static void free_p(JObj *o) {
   free(o->p);
