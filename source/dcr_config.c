@@ -11,12 +11,12 @@
 #include "rt_cfg.h"
 #include "util.h"
 
-static DcrConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1, .gestures = 1, .tilt = 1};
+static DcrConfig g_cfg = {.res_w = 1280, .res_h = 720, .boost = 1, .gestures = 1, .tilt = 1, .ad_rewards = 1};
 
 const DcrConfig *dcr_config(void) { return &g_cfg; }
 
 static const CfgOpt k_opts[] = {
-    {"game", "ad_rewards", "false",
+    {"game", "ad_rewards", "true",
      "The continue after a fall that the game gives for watching a video:\n"
      "# offered, and given without the video (there are no ads here). false:\n"
      "# no video button, as on a phone with no connection.",
@@ -69,17 +69,27 @@ static void apply(void) {
   g_cfg.res_w = rt->res_w;
   g_cfg.res_h = rt->res_h;
   int docked = appletGetOperationMode() == AppletOperationMode_Console;
-  debugPrintf("[config] %dx%d (%s, %s), buttons make swipes %s, ZL/ZR tilt %s, CPU boost %s, profiler %s, "
-              "Java call log %s\n",
+  debugPrintf("[config] %dx%d (%s, %s), aspect %s, buttons make swipes %s, ZL/ZR tilt %s, video rewards %s, "
+              "CPU boost %s, profiler %s, Java call log %s\n",
               g_cfg.res_w, g_cfg.res_h, rt_config_get("display", "resolution"), docked ? "docked" : "handheld",
-              g_cfg.gestures ? "on" : "off", g_cfg.tilt ? "on" : "off", g_cfg.boost ? "on" : "off",
-              g_cfg.profile ? "on" : "off", g_cfg.log_jni ? "on" : "off");
+              rt_config_get("display", "aspect"), g_cfg.gestures ? "on" : "off", g_cfg.tilt ? "on" : "off",
+              g_cfg.ad_rewards ? "on" : "off", g_cfg.boost ? "on" : "off", g_cfg.profile ? "on" : "off",
+              g_cfg.log_jni ? "on" : "off");
 }
+
+/* Defaults that changed ([config] version records the file's format; a file
+ * without the line is format 1). */
+static const CfgMigrate k_migrate[] = {
+    /* version 1 (test builds of 2026-11-01) had the video rewards off */
+    {"game", "ad_rewards", "false", "true", 2},
+};
 
 static const CfgTable k_table = {
     .opts = k_opts,
     .nopts = CFG_COUNT(k_opts),
-    .version = 1,
+    .migrate = k_migrate,
+    .nmigrate = CFG_COUNT(k_migrate),
+    .version = 2,
     .apply = apply,
 };
 

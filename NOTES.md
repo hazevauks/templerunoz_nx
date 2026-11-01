@@ -118,7 +118,8 @@ Choreographer VSYNC pump.
          The Android-gamepad events of dcr_sea_nx are gone (NGUI's controller
          navigation would act behind the pointer's back). Drawn with its own
          GLES 3 program (gl_blit.c is GLES 1)
-4. **Ads**: `[game] ad_rewards` (off by default, as dantheman_nx).
+4. **Ads**: `[game] ad_rewards`, on by default (config format 2 turns the
+   old `false` default on).
    `tro_ads.c` answers MoPub's `isRewardedVideoReady` with yes and
    `showRewardedVideo` with `UnitySendMessage("MCAdsManager", ...)`:
    `onRewardedVideoClosed` (music back) then `onRewardedVideoCompleted`

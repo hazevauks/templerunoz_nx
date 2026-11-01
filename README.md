@@ -66,9 +66,9 @@ should stay off-screen).
 
 ## Video rewards
 
-The continue after a fall can be offered for a video. With
-`ad_rewards = true` in `config.ini` the button is there and the continue is
-given at once, with no video (there are no ads in the port). Off by default.
+The continue after a fall can be offered for a video. The button is there
+and the continue is given at once, with no video (there are no ads in the
+port). `ad_rewards = false` in `config.ini` takes the button away.
 
 ## Settings
 

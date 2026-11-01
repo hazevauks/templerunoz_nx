@@ -17,7 +17,7 @@
  * So "closed" goes first: after the reward the closing would reach no one and
  * the music would stay paused.
  *
- * With [game] ad_rewards (off by default) a video is always "ready" and
+ * With [game] ad_rewards (on by default) a video is always "ready" and
  * showing one is those two answers, 1/3 s later. Off, the plugin stays
  * unanswered, as before: no video button. Interstitial ads (no reward) are
  * never shown either way. MIT.
