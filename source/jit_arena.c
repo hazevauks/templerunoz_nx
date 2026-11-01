@@ -440,7 +440,8 @@ static void emu_split_trampoline(uint32_t *t) {
   g_tramps_rewritten++;
 }
 
-int dcr_jitlog_on(void); /* dcr_mod.c: the "jitlog" debug aid */
+/* dcr_sea_nx's "jitlog" debug aid (its dcr_mod.c), not carried here: off. */
+static int dcr_jitlog_on(void) { return 0; }
 static void emu_flush(uintptr_t code, size_t size) {
   size_t lo = (code - g_rx) >> 2, hi = (code + size - g_rx + 3) >> 2;
   uint32_t *mem = (uint32_t *)g_rx;
