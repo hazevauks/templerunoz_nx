@@ -23,8 +23,9 @@
  *   ZL ZR                    AXIS_BRAKE GAS and AXIS_LTRIGGER RTRIGGER
  * Unity registers the pad (InputDevice.getDevice) on its first event; one
  * neutral event is sent on the first frame so InControl attaches it before
- * anyone presses anything. Minus saves the next frame to the SD card
- * (gl_mesa.c), for looking at exactly what the game drew.
+ * anyone presses anything. With [debug] capture_with_minus, Minus saves the
+ * next frame to the SD card (gl_mesa.c), for looking at exactly what the
+ * game drew.
  *
  * WIRELESS CONTROLLERS: which player slots may take a controller is the
  * application's call (hid SetSupportedNpadIdType); a controller with no slot to
@@ -59,6 +60,7 @@
 #include <string.h>
 #include <switch.h>
 
+#include "dcr_config.h"
 #include "dcr_input.h"
 #include "dcr_jni_unity.h"
 #include "dcr_time.h"
@@ -545,7 +547,9 @@ static void pad_frame(void) {
   u64 up = g_held_sent & ~held;
   g_held_sent = held;
 
-  if (down & HidNpadButton_Minus)
+  /* a capture stalls the game ~4 s on hardware (a 1280x720 BMP to the card):
+   * only on request, [debug] capture_with_minus */
+  if ((down & HidNpadButton_Minus) && dcr_config()->capture_minus)
     dcr_gl_request_capture();
 
   for (unsigned i = 0; i < sizeof k_pad_keys / sizeof k_pad_keys[0]; i++) {

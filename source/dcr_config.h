@@ -10,6 +10,8 @@ typedef struct {
   int boot_log;     /* [debug] boot_log_on_screen */
   int log_jni;      /* [debug] log_java_calls */
   int swap_ab;      /* [controls] swap_a_b */
+  int capture_minus; /* [debug] capture_with_minus */
+  int dump_shaders;  /* [debug] dump_failed_shaders */
 } DcrConfig;
 
 /* Read config.ini (writing it with the defaults, or adding missing options,

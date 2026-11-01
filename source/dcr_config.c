@@ -34,6 +34,14 @@ static const CfgOpt k_opts[] = {
                      "# being set up or updated (first launch, a new APK or NRO).",
                      &g_cfg.boot_log),
     CFG_ROW_LOG_JNI("Write every Java call the game makes to debug.log (for a bug report).", &g_cfg.log_jni),
+    {"debug", "capture_with_minus", "false",
+     "Minus saves the next frame as capture-NNN.bmp in this folder (the game\n"
+     "# stops for a few seconds while it is written).",
+     CFG_BOOL, NULL, &g_cfg.capture_minus},
+    {"debug", "dump_failed_shaders", "false",
+     "Write the source of every shader the graphics driver rejects to\n"
+     "# shaders_failed.txt in this folder (for a bug report about graphics).",
+     CFG_BOOL, NULL, &g_cfg.dump_shaders},
 };
 
 static void apply(void) {
